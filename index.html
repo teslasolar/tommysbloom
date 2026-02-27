@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tommy's Bloom — Eden Build</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#080510;color:#fff8e7;font-family:'JetBrains Mono',monospace;font-size:12px}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:rgba(8,5,16,0.5)}
+::-webkit-scrollbar-thumb{background:rgba(255,215,0,0.25);border-radius:2px}
+
+/* ===== BOOT SCREEN ===== */
+#boot-screen{position:fixed;inset:0;z-index:9999;background:#080510;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.8s}
+#boot-screen.hidden{opacity:0;pointer-events:none}
+.boot-logo{font-family:'Instrument Serif',serif;font-style:italic;font-size:48px;color:#ffd700;margin-bottom:40px;text-shadow:0 0 30px rgba(255,215,0,0.3)}
+.boot-phase{display:flex;align-items:center;gap:12px;padding:8px 0;font-size:13px;opacity:0.3;transition:opacity 0.4s,color 0.4s}
+.boot-phase.active{opacity:1;color:#0af}
+.boot-phase.done{opacity:1;color:#4f8}
+.boot-phase.fail{opacity:1;color:#f44}
+.boot-phase .prime{color:#ffd700;font-weight:700;width:36px;text-align:right}
+.boot-phase .label{width:180px}
+.boot-phase .status{width:24px;text-align:center}
+#boot-enter{margin-top:40px;padding:12px 32px;background:transparent;border:1px solid rgba(255,215,0,0.4);color:#ffd700;font-family:'JetBrains Mono',monospace;font-size:14px;cursor:pointer;opacity:0;transition:opacity 0.6s;pointer-events:none}
+#boot-enter.visible{opacity:1;pointer-events:auto}
+#boot-enter:hover{background:rgba(255,215,0,0.1);border-color:#ffd700}
+.boot-fold{margin-top:20px;font-size:11px;color:rgba(255,248,231,0.25)}
+
+/* ===== PANELS ===== */
+.panel{position:fixed;z-index:100;background:rgba(8,5,16,0.94);backdrop-filter:blur(12px);border:1px solid rgba(255,215,0,0.12)}
+#top-bar{top:0;left:0;right:0;height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid rgba(255,215,0,0.12);font-size:11px;z-index:200}
+#top-bar .sys-name{color:#ffd700;font-weight:500}
+#top-bar .clock{color:rgba(255,248,231,0.5)}
+#left-panel{top:36px;left:0;bottom:140px;width:220px;padding:16px;overflow-y:auto;border-right:1px solid rgba(255,215,0,0.12)}
+#right-panel{top:36px;right:0;bottom:140px;width:240px;padding:16px;overflow-y:auto;border-left:1px solid rgba(255,215,0,0.12)}
+#bottom-panel{bottom:0;left:0;right:0;height:140px;padding:12px 16px;border-top:1px solid rgba(255,215,0,0.12);display:flex;flex-direction:column;gap:8px}
+
+.panel-title{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:rgba(255,248,231,0.35);margin-bottom:8px}
+.logo{font-family:'Instrument Serif',serif;font-style:italic;font-size:24px;color:#ffd700;margin-bottom:12px}
+.pubkey-display{font-size:10px;color:#0af;word-break:break-all;padding:6px 8px;background:rgba(0,170,255,0.06);border:1px solid rgba(0,170,255,0.15);border-radius:4px;margin-bottom:12px;cursor:pointer}
+.pubkey-display:hover{background:rgba(0,170,255,0.1)}
+
+/* Follow */
+.follow-input-row{display:flex;gap:6px;margin-bottom:10px}
+.follow-input-row input{flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,215,0,0.15);color:#fff8e7;padding:6px 8px;font-family:'JetBrains Mono',monospace;font-size:10px;border-radius:3px;outline:none}
+.follow-input-row input:focus{border-color:rgba(255,215,0,0.4)}
+.follow-input-row button{padding:6px 10px;background:rgba(255,215,0,0.1);border:1px solid rgba(255,215,0,0.3);color:#ffd700;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:10px;border-radius:3px}
+.follow-input-row button:hover{background:rgba(255,215,0,0.2)}
+.follow-item{display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:10px;border-bottom:1px solid rgba(255,255,255,0.04)}
+.follow-item .fpub{color:#0af;cursor:pointer}
+.follow-item .fpub:hover{text-decoration:underline}
+.follow-item .unfollow{color:rgba(255,68,68,0.6);cursor:pointer;font-size:14px}
+.follow-item .unfollow:hover{color:#f44}
+
+/* Shield bars */
+.shield-bar{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:10px}
+.shield-bar .sname{width:70px;text-align:right;color:rgba(255,248,231,0.5)}
+.shield-bar .strack{flex:1;height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden}
+.shield-bar .sfill{height:100%;border-radius:3px;transition:width 0.3s}
+.shield-bar .spct{width:32px;text-align:right;font-size:9px}
+.shield-bar .sdot{width:6px;height:6px;border-radius:50%}
+
+.bus-bar{display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:9px}
+.bus-bar .bname{width:50px;text-align:right;color:rgba(255,248,231,0.3)}
+.bus-bar .btrack{flex:1;height:4px;background:rgba(255,255,255,0.04);border-radius:2px;overflow:hidden}
+.bus-bar .bfill{height:100%;background:#ffd700;border-radius:2px;transition:width 0.3s}
+
+/* Bottom panel */
+.metrics-row{display:flex;gap:16px;font-size:10px;flex-wrap:wrap}
+.metric{display:flex;flex-direction:column;align-items:center}
+.metric .mval{font-size:14px;font-weight:700;color:#ffd700}
+.metric .mlabel{font-size:8px;text-transform:uppercase;letter-spacing:1px;color:rgba(255,248,231,0.35)}
+.modes-row{display:flex;gap:6px;flex-wrap:wrap}
+.mode-btn{padding:4px 10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:rgba(255,248,231,0.5);cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:9px;border-radius:3px;text-transform:uppercase;letter-spacing:1px;transition:all 0.2s}
+.mode-btn:hover{border-color:rgba(255,215,0,0.4);color:#ffd700}
+.mode-btn.active{background:rgba(255,215,0,0.15);border-color:rgba(255,215,0,0.5);color:#ffd700}
+.composer-row{display:flex;gap:8px;align-items:flex-end}
+.composer-row textarea{flex:1;height:36px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,215,0,0.12);color:#fff8e7;padding:8px;font-family:'JetBrains Mono',monospace;font-size:11px;border-radius:4px;resize:none;outline:none}
+.composer-row textarea:focus{border-color:rgba(255,215,0,0.35)}
+.composer-row .char-count{font-size:9px;color:rgba(255,248,231,0.3);margin-bottom:4px;white-space:nowrap}
+.bloom-btn{padding:8px 20px;background:rgba(255,215,0,0.15);border:1px solid rgba(255,215,0,0.4);color:#ffd700;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;border-radius:4px;transition:all 0.2s}
+.bloom-btn:hover{background:rgba(255,215,0,0.25)}
+.bloom-btn:disabled{opacity:0.3;cursor:default}
+
+/* Bloom detail overlay */
+#bloom-detail{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:300;background:rgba(8,5,16,0.96);backdrop-filter:blur(16px);border:1px solid rgba(255,215,0,0.2);border-radius:8px;padding:24px;max-width:480px;width:90%;display:none}
+#bloom-detail.visible{display:block}
+#bloom-detail .bd-close{position:absolute;top:8px;right:12px;color:rgba(255,248,231,0.4);cursor:pointer;font-size:18px}
+#bloom-detail .bd-close:hover{color:#fff8e7}
+#bloom-detail .bd-author{font-size:10px;color:#0af;margin-bottom:8px}
+#bloom-detail .bd-time{font-size:10px;color:rgba(255,248,231,0.3);margin-bottom:12px}
+#bloom-detail .bd-text{font-size:13px;line-height:1.6;color:#fff8e7;margin-bottom:16px;word-break:break-word}
+#bloom-detail .bd-hash{font-size:9px;color:rgba(255,248,231,0.2);word-break:break-all}
+#bloom-detail .bd-sig{font-size:9px;color:rgba(255,248,231,0.15);word-break:break-all;margin-top:4px}
+
+/* Feed */
+#feed-container{max-height:calc(100% - 200px);overflow-y:auto;margin-top:8px}
+.bloom-card{padding:8px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;transition:background 0.2s}
+.bloom-card:hover{background:rgba(255,215,0,0.03)}
+.bloom-card .bc-head{display:flex;justify-content:space-between;margin-bottom:4px}
+.bloom-card .bc-author{font-size:10px;color:#0af}
+.bloom-card .bc-time{font-size:9px;color:rgba(255,248,231,0.25)}
+.bloom-card .bc-text{font-size:11px;color:rgba(255,248,231,0.8);line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.bloom-card .bc-hash{font-size:8px;color:rgba(255,248,231,0.15);margin-top:4px}
+
+/* Tooltip */
+#tooltip{position:fixed;z-index:400;background:rgba(8,5,16,0.95);border:1px solid rgba(255,215,0,0.2);border-radius:4px;padding:8px 12px;font-size:10px;max-width:280px;pointer-events:none;display:none}
+#tooltip .tt-author{color:#0af;margin-bottom:2px}
+#tooltip .tt-text{color:#fff8e7;line-height:1.4}
+
+/* Breach alert */
+#breach-alert{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:250;font-size:18px;font-weight:700;color:#f44;text-shadow:0 0 20px rgba(255,68,68,0.5);opacity:0;transition:opacity 0.3s;pointer-events:none;text-align:center;text-transform:uppercase;letter-spacing:3px}
+
+/* Mesh stats */
+.mesh-stat{display:flex;justify-content:space-between;font-size:10px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,0.03)}
+.mesh-stat .ms-label{color:rgba(255,248,231,0.35)}
+.mesh-stat .ms-val{color:#0af}
+
+/* Canvas */
+#canvas-container{position:fixed;inset:0;z-index:1}
+
+/* Responsive */
+@media(max-width:900px){
+  #left-panel,#right-panel{display:none}
+  #bottom-panel{height:auto;max-height:200px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== BOOT SCREEN ===== -->
+<div id="boot-screen">
+  <div class="boot-logo">Tommy's Bloom</div>
+  <div id="boot-phases">
+    <div class="boot-phase" data-phase="2"><span class="prime">p=2</span><span class="label">identity kernel</span><span class="status">·</span></div>
+    <div class="boot-phase" data-phase="3"><span class="prime">p=3</span><span class="label">storage sensor</span><span class="status">·</span></div>
+    <div class="boot-phase" data-phase="5"><span class="prime">p=5</span><span class="label">bloom engine</span><span class="status">·</span></div>
+    <div class="boot-phase" data-phase="7"><span class="prime">p=7</span><span class="label">mesh garden</span><span class="status">·</span></div>
+    <div class="boot-phase" data-phase="11"><span class="prime">p=11</span><span class="label">feed assembly</span><span class="status">·</span></div>
+    <div class="boot-phase" data-phase="13"><span class="prime">p=13</span><span class="label">shield system</span><span class="status">·</span></div>
+    <div class="boot-phase" data-phase="17"><span class="prime">p=17</span><span class="label">interface deploy</span><span class="status">·</span></div>
+  </div>
+  <button id="boot-enter">enter the garden →</button>
+  <div class="boot-fold">fold(BLOOM-EDEN) = 2 · 3 · 5 · 7 · 11 · 13 · 17 = 510510</div>
+</div>
+
+<!-- ===== TOP BAR ===== -->
+<div id="top-bar" class="panel" style="display:none">
+  <span class="sys-name">TOMMY'S BLOOM — EDEN v1.0</span>
+  <span class="clock" id="sys-clock">00:00:00</span>
+</div>
+
+<!-- ===== LEFT PANEL ===== -->
+<div id="left-panel" class="panel" style="display:none">
+  <div class="logo">Tommy's Bloom</div>
+  <div class="panel-title">identity</div>
+  <div class="pubkey-display" id="pubkey-display" title="Click to copy">generating...</div>
+  <div class="panel-title">following</div>
+  <div id="follows-list"></div>
+  <div style="margin-top:12px" class="panel-title">feed</div>
+  <div id="feed-container"></div>
+</div>
+
+<!-- ===== RIGHT PANEL ===== -->
+<div id="right-panel" class="panel" style="display:none">
+  <div class="panel-title">follow peer</div>
+  <div class="follow-input-row">
+    <input type="text" id="follow-input" placeholder="paste pubkey hex...">
+    <button id="follow-btn" onclick="doFollow()">+</button>
+  </div>
+  <div class="panel-title" style="margin-top:12px">mesh</div>
+  <div id="mesh-stats">
+    <div class="mesh-stat"><span class="ms-label">peers</span><span class="ms-val" id="ms-peers">0</span></div>
+    <div class="mesh-stat"><span class="ms-label">blooms</span><span class="ms-val" id="ms-blooms">0</span></div>
+    <div class="mesh-stat"><span class="ms-label">trees</span><span class="ms-val" id="ms-trees">1</span></div>
+    <div class="mesh-stat"><span class="ms-label">flowers</span><span class="ms-val" id="ms-flowers">0</span></div>
+  </div>
+  <div class="panel-title" style="margin-top:16px">shield integrity</div>
+  <div id="shield-bars"></div>
+  <div class="panel-title" style="margin-top:12px">bus power</div>
+  <div id="bus-bars"></div>
+</div>
+
+<!-- ===== BOTTOM PANEL ===== -->
+<div id="bottom-panel" class="panel" style="display:none">
+  <div class="metrics-row" id="metrics-row">
+    <div class="metric"><span class="mval" id="m-integrity">0%</span><span class="mlabel">integrity</span></div>
+    <div class="metric"><span class="mval" id="m-coherence">0.00</span><span class="mlabel">coherence</span></div>
+    <div class="metric"><span class="mval" id="m-dims">127</span><span class="mlabel">dimensions</span></div>
+    <div class="metric"><span class="mval" id="m-power">0.0</span><span class="mlabel">power</span></div>
+    <div class="metric"><span class="mval" id="m-threat">none</span><span class="mlabel">threat</span></div>
+    <div class="metric"><span class="mval" id="m-psi">φ</span><span class="mlabel">ψ</span></div>
+  </div>
+  <div class="modes-row" id="modes-row">
+    <button class="mode-btn active" data-mode="STANDBY" onclick="setShieldMode('STANDBY')">standby</button>
+    <button class="mode-btn" data-mode="PATROL" onclick="setShieldMode('PATROL')">patrol</button>
+    <button class="mode-btn" data-mode="ALERT" onclick="setShieldMode('ALERT')">alert</button>
+    <button class="mode-btn" data-mode="PRIME_LOCK" onclick="setShieldMode('PRIME_LOCK')">prime lock</button>
+    <button class="mode-btn" data-mode="FORTRESS" onclick="setShieldMode('FORTRESS')">fortress</button>
+    <button class="mode-btn" data-mode="MIRROR" onclick="setShieldMode('MIRROR')">mirror</button>
+    <button class="mode-btn" data-mode="COLLAPSE" onclick="setShieldMode('COLLAPSE')">collapse</button>
+  </div>
+  <div class="composer-row">
+    <textarea id="composer" placeholder="what are you thinking?" maxlength="2000" oninput="updateCharCount()"></textarea>
+    <span class="char-count" id="char-count">0/2000</span>
+    <button class="bloom-btn" id="bloom-btn" disabled onclick="createBloom()">bloom</button>
+  </div>
+</div>
+
+<!-- ===== BLOOM DETAIL ===== -->
+<div id="bloom-detail">
+  <span class="bd-close" onclick="closeBloomDetail()">×</span>
+  <div class="bd-author" id="bd-author"></div>
+  <div class="bd-time" id="bd-time"></div>
+  <div class="bd-text" id="bd-text"></div>
+  <div class="bd-hash" id="bd-hash"></div>
+  <div class="bd-sig" id="bd-sig"></div>
+</div>
+
+<!-- ===== TOOLTIP ===== -->
+<div id="tooltip">
+  <div class="tt-author" id="tt-author"></div>
+  <div class="tt-text" id="tt-text"></div>
+</div>
+
+<!-- ===== BREACH ALERT ===== -->
+<div id="breach-alert"></div>
+
+<!-- ===== CANVAS ===== -->
+<div id="canvas-container"></div>
+
+<script>
+// ╔══════════════════════════════════════════════════════════╗
+// ║  TOMMY'S BLOOM — EDEN BUILD                             ║
+// ║  fold(BLOOM-EDEN) = 2·3·5·7·11·13·17 = 510510          ║
+// ╚══════════════════════════════════════════════════════════╝
+
+const PHI = (1 + Math.sqrt(5)) / 2;
+const TAU = Math.PI * 2;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+// ===== GLOBAL STATE =====
+let identity = { publicKey: null, privateKey: null, pubHex: '' };
+let db = null;
+let blooms = [];
+let follows = new Set();
+let scene, camera, renderer, raycaster, mouse;
+let gardenGroup, orbGroup;
+let trees = {}; // pubkey -> tree group
+let flowerMeshes = []; // {mesh, bloom} for raycasting
+let treeTrunks = []; // {mesh, pubkey} for raycasting
+let shieldParticles = [];
+let startTime = Date.now();
+let animFrame = 0;
+let orbitState = { theta: Math.PI / 4, phi: Math.PI / 3.5, radius: 30, target: null, autoRotate: true, lastInteraction: 0 };
+let currentMode = 'STANDBY';
+
+// Shield state
+const SHIELD_RINGS = [
+  { name: 'GROUND',    color: '#660044', hex: 0x660044, radius: 0.80, integrity: 0.3, target: 0.3, regen: 0.001 },
+  { name: 'SENSORY',   color: '#00aaff', hex: 0x00aaff, radius: 1.15, integrity: 0.3, target: 0.3, regen: 0.001 },
+  { name: 'GATE',      color: '#ffaa00', hex: 0xffaa00, radius: 1.50, integrity: 0.3, target: 0.3, regen: 0.002 },
+  { name: 'AFFECT',    color: '#ff4444', hex: 0xff4444, radius: 1.85, integrity: 0.3, target: 0.3, regen: 0.001 },
+  { name: 'EXECUTIVE', color: '#44aa44', hex: 0x44aa44, radius: 2.20, integrity: 0.3, target: 0.3, regen: 0.001 },
+  { name: 'IDENTITY',  color: '#aa44ff', hex: 0xaa44ff, radius: 2.55, integrity: 0.3, target: 0.3, regen: 0.001 },
+  { name: 'OBSERVER',  color: '#ffffff', hex: 0xffffff, radius: 2.90, integrity: 0.3, target: 0.3, regen: 0.002 }
+];
+
+const SHIELD_MODES = {
+  STANDBY:    [0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30],
+  PATROL:     [0.30, 0.80, 0.50, 0.30, 0.40, 0.30, 0.50],
+  ALERT:      [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85],
+  PRIME_LOCK: [1/PHI, 1/(PHI*PHI), 1/PHI, 1/(PHI*PHI), 1/PHI, 1/(PHI*PHI), 1/PHI],
+  FORTRESS:   [1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00],
+  MIRROR:     [0.40, 0.40, 1.00, 0.40, 0.40, 0.40, 1.00],
+  COLLAPSE:   [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+};
+
+const BUS_POWER = [
+  { name: 'BUS-A', feeds: [0, 1], power: 0.5 },
+  { name: 'BUS-B', feeds: [1, 2], power: 0.5 },
+  { name: 'BUS-C', feeds: [2, 3], power: 0.5 },
+  { name: 'BUS-D', feeds: [4, 5], power: 0.5 },
+  { name: 'BUS-E', feeds: [5, 6], power: 0.5 }
+];
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  p=2  IDENTITY KERNEL — Ed25519 via Web Crypto          ║
+// ╚══════════════════════════════════════════════════════════╝
+
+async function initIdentity() {
+  const stored = await dbGet('identity', 'self');
+  if (stored) {
+    try {
+      identity.privateKey = await crypto.subtle.importKey(
+        'pkcs8', hexToBuffer(stored.privHex),
+        { name: 'Ed25519' }, true, ['sign']
+      );
+      identity.publicKey = await crypto.subtle.importKey(
+        'raw', hexToBuffer(stored.pubHex),
+        { name: 'Ed25519' }, true, ['verify']
+      );
+      identity.pubHex = stored.pubHex;
+      return true;
+    } catch(e) { console.warn('Stored key import failed, regenerating', e); }
+  }
+  try {
+    const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+    identity.publicKey = kp.publicKey;
+    identity.privateKey = kp.privateKey;
+    const pubRaw = await crypto.subtle.exportKey('raw', kp.publicKey);
+    const privRaw = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
+    identity.pubHex = bufferToHex(pubRaw);
+    await dbPut('identity', {
+      id: 'self',
+      pubHex: identity.pubHex,
+      privHex: bufferToHex(privRaw),
+      created: Date.now()
+    });
+    return true;
+  } catch(e) {
+    console.error('Ed25519 not supported:', e);
+    // Fallback: generate random hex as identity (demo mode)
+    const arr = new Uint8Array(32);
+    crypto.getRandomValues(arr);
+    identity.pubHex = bufferToHex(arr.buffer);
+    identity.privateKey = null;
+    identity.publicKey = null;
+    return true;
+  }
+}
+
+function bufferToHex(buf) {
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBuffer(hex) {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2) bytes[i / 2] = parseInt(hex.substr(i, 2), 16);
+  return bytes.buffer;
+}
+
+function shortPub(hex) {
+  if (!hex || hex.length < 14) return hex || '???';
+  return hex.slice(0, 8) + '···' + hex.slice(-6);
+}
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  p=3  STORAGE SENSOR — IndexedDB                        ║
+// ╚══════════════════════════════════════════════════════════╝
+
+function initStorage() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('tommys-bloom', 1);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('blooms')) d.createObjectStore('blooms', { keyPath: 'bloom_hash' });
+      if (!d.objectStoreNames.contains('follows')) d.createObjectStore('follows', { keyPath: 'pubkey' });
+      if (!d.objectStoreNames.contains('identity')) d.createObjectStore('identity', { keyPath: 'id' });
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(true); };
+    req.onerror = () => reject(new Error('IndexedDB failed'));
+  });
+}
+
+function dbPut(store, data) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).put(data);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function dbGet(store, key) {
+  return new Promise((resolve, reject) => {
+    if (!db) { resolve(null); return; }
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbGetAll(store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbDelete(store, key) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  p=5  BLOOM ENGINE — Create, Sign, Hash, Store          ║
+// ╚══════════════════════════════════════════════════════════╝
+
+async function initBloomEngine() {
+  blooms = await dbGetAll('blooms');
+  blooms.sort((a, b) => b.timestamp - a.timestamp);
+  const followData = await dbGetAll('follows');
+  followData.forEach(f => follows.add(f.pubkey));
+  return true;
+}
+
+async function createBloom() {
+  const text = document.getElementById('composer').value.trim();
+  if (!text) return;
+
+  const payload = {
+    type: 'bloom',
+    author: identity.pubHex,
+    timestamp: Date.now(),
+    content: { text, media: [], reply_to: null }
+  };
+
+  const payloadBytes = new TextEncoder().encode(JSON.stringify(payload));
+  let sigHex = '0'.repeat(128);
+
+  if (identity.privateKey) {
+    try {
+      const sig = await crypto.subtle.sign('Ed25519', identity.privateKey, payloadBytes);
+      sigHex = bufferToHex(sig);
+    } catch(e) { console.warn('Signing failed:', e); }
+  }
+
+  payload.signature = sigHex;
+  const hashInput = new TextEncoder().encode(JSON.stringify(payload));
+  const hashBuf = await crypto.subtle.digest('SHA-256', hashInput);
+  payload.bloom_hash = bufferToHex(hashBuf);
+
+  await dbPut('blooms', payload);
+  blooms.unshift(payload);
+
+  document.getElementById('composer').value = '';
+  updateCharCount();
+  renderFeed();
+  addFlowerToTree(identity.pubHex, payload);
+  updateMeshStats();
+}
+
+function updateCharCount() {
+  const len = document.getElementById('composer').value.length;
+  document.getElementById('char-count').textContent = `${len}/2000`;
+  document.getElementById('bloom-btn').disabled = len === 0;
+}
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  p=7  MESH GARDEN — Three.js 3D Scene                   ║
+// ╚══════════════════════════════════════════════════════════╝
+
+// Shared geometries
+let trunkGeo, leafGeo, petalGeo, centerGeo, groundGeo;
+
+function initGarden() {
+  // Scene
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x080510, 0.008);
+
+  // Camera
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+  orbitState.target = new THREE.Vector3(0, 5, 0);
+
+  // Renderer
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0x080510);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+  // Raycaster
+  raycaster = new THREE.Raycaster();
+  mouse = new THREE.Vector2(-999, -999);
+
+  // Shared geometries
+  trunkGeo = new THREE.CylinderGeometry(0.06, 0.18, 1, 8);
+  leafGeo = new THREE.SphereGeometry(0.5, 6, 5);
+  petalGeo = new THREE.SphereGeometry(0.12, 5, 4);
+  centerGeo = new THREE.SphereGeometry(0.06, 6, 4);
+
+  // Groups
+  gardenGroup = new THREE.Group();
+  scene.add(gardenGroup);
+
+  // Lighting
+  const ambient = new THREE.AmbientLight(0x334455, 0.6);
+  scene.add(ambient);
+  const sun = new THREE.DirectionalLight(0xffeedd, 0.8);
+  sun.position.set(30, 50, 20);
+  scene.add(sun);
+  const moonLight = new THREE.DirectionalLight(0x4466aa, 0.3);
+  moonLight.position.set(-20, 30, -40);
+  scene.add(moonLight);
+
+  // Ground
+  const groundMat = new THREE.MeshLambertMaterial({ color: 0x0a0a12 });
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(300, 64), groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.1;
+  scene.add(ground);
+
+  // Sky dome
+  const skyGeo = new THREE.SphereGeometry(400, 32, 32);
+  const skyMat = new THREE.MeshBasicMaterial({ color: 0x0a0818, side: THREE.BackSide });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // Stars
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(1500 * 3);
+  const starSizes = new Float32Array(1500);
+  for (let i = 0; i < 1500; i++) {
+    const theta = Math.random() * TAU;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 250 + Math.random() * 100;
+    starPos[i*3] = r * Math.sin(phi) * Math.cos(theta);
+    starPos[i*3+1] = Math.abs(r * Math.cos(phi));
+    starPos[i*3+2] = r * Math.sin(phi) * Math.sin(theta);
+    starSizes[i] = 0.5 + Math.random() * 2;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('size', new THREE.BufferAttribute(starSizes, 1));
+  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, sizeAttenuation: true, transparent: true, opacity: 0.7 });
+  scene.add(new THREE.Points(starGeo, starMat));
+
+  // Ground particles (firefly-like)
+  const ffGeo = new THREE.BufferGeometry();
+  const ffPos = new Float32Array(200 * 3);
+  for (let i = 0; i < 200; i++) {
+    ffPos[i*3] = (Math.random() - 0.5) * 80;
+    ffPos[i*3+1] = 0.5 + Math.random() * 8;
+    ffPos[i*3+2] = (Math.random() - 0.5) * 80;
+  }
+  ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+  const ffMat = new THREE.PointsMaterial({ color: 0xffd700, size: 0.3, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending });
+  const fireflies = new THREE.Points(ffGeo, ffMat);
+  fireflies.userData.type = 'fireflies';
+  scene.add(fireflies);
+
+  // Build initial trees
+  buildMyTree();
+  follows.forEach(pub => buildPeerTree(pub));
+
+  // Events
+  renderer.domElement.addEventListener('mousemove', onMouseMove);
+  renderer.domElement.addEventListener('mousedown', onMouseDown);
+  renderer.domElement.addEventListener('mouseup', onMouseUp);
+  renderer.domElement.addEventListener('wheel', onWheel);
+  renderer.domElement.addEventListener('click', onCanvasClick);
+  window.addEventListener('resize', onResize);
+
+  return true;
+}
+
+function buildMyTree() {
+  const myBlooms = blooms.filter(b => b.author === identity.pubHex);
+  const treeGroup = createTree(myBlooms.length, true);
+  treeGroup.position.set(0, 0, 0);
+  gardenGroup.add(treeGroup);
+  trees[identity.pubHex] = treeGroup;
+
+  myBlooms.forEach(bloom => addFlowerToTree(identity.pubHex, bloom, false));
+}
+
+function buildPeerTree(pubkey) {
+  if (trees[pubkey]) return;
+  const peerBlooms = blooms.filter(b => b.author === pubkey);
+  const idx = Object.keys(trees).length;
+  const angle = idx * GOLDEN_ANGLE;
+  const radius = 8 + idx * 3;
+  const x = radius * Math.cos(angle);
+  const z = radius * Math.sin(angle);
+
+  const treeGroup = createTree(peerBlooms.length, false);
+  treeGroup.position.set(x, 0, z);
+  gardenGroup.add(treeGroup);
+  trees[pubkey] = treeGroup;
+
+  treeTrunks.push({ mesh: treeGroup.userData.trunk, pubkey });
+  peerBlooms.forEach(bloom => addFlowerToTree(pubkey, bloom, false));
+}
+
+function createTree(bloomCount, isOwn) {
+  const group = new THREE.Group();
+  const height = Math.min(2 + bloomCount * 0.4, 12);
+  const scale = isOwn ? 1.3 : 0.9 + Math.random() * 0.3;
+
+  // Trunk
+  const tGeo = new THREE.CylinderGeometry(0.06 * scale, 0.22 * scale, height, 8);
+  const tMat = new THREE.MeshLambertMaterial({ color: isOwn ? 0x5a4830 : 0x3a2820 });
+  const trunk = new THREE.Mesh(tGeo, tMat);
+  trunk.position.y = height / 2;
+  group.add(trunk);
+  group.userData.trunk = trunk;
+  group.userData.height = height;
+  group.userData.scale = scale;
+  group.userData.isOwn = isOwn;
+  group.userData.branches = [];
+
+  // Branches at fibonacci-ish intervals
+  const branchHeights = [0.4, 0.55, 0.68, 0.78, 0.88];
+  branchHeights.forEach((frac, i) => {
+    const bh = height * frac;
+    const bLen = (1.5 - frac * 0.8) * scale;
+    const bAngle = i * GOLDEN_ANGLE + (isOwn ? 0 : Math.random());
+    const bGeo = new THREE.CylinderGeometry(0.02 * scale, 0.06 * scale, bLen, 5);
+    const branch = new THREE.Mesh(bGeo, tMat);
+    branch.position.set(
+      Math.cos(bAngle) * bLen * 0.4,
+      bh,
+      Math.sin(bAngle) * bLen * 0.4
+    );
+    branch.rotation.z = (Math.cos(bAngle) > 0 ? -1 : 1) * (0.4 + Math.random() * 0.3);
+    branch.rotation.y = bAngle;
+    group.add(branch);
+    group.userData.branches.push({ mesh: branch, y: bh, angle: bAngle, len: bLen });
+
+    // Leaf cluster at branch end
+    const lCluster = new THREE.Group();
+    const lCount = 3 + Math.floor(Math.random() * 4);
+    for (let l = 0; l < lCount; l++) {
+      const lMat = new THREE.MeshLambertMaterial({
+        color: new THREE.Color().setHSL(0.25 + Math.random() * 0.1, 0.5, 0.25 + Math.random() * 0.15)
+      });
+      const leaf = new THREE.Mesh(leafGeo, lMat);
+      leaf.scale.set(0.4 * scale, 0.3 * scale, 0.4 * scale);
+      leaf.position.set(
+        (Math.random() - 0.5) * 0.8 * scale,
+        (Math.random() - 0.5) * 0.5 * scale,
+        (Math.random() - 0.5) * 0.8 * scale
+      );
+      lCluster.add(leaf);
+    }
+    lCluster.position.set(
+      Math.cos(bAngle) * bLen * 0.8,
+      bh + 0.3,
+      Math.sin(bAngle) * bLen * 0.8
+    );
+    group.add(lCluster);
+  });
+
+  // Canopy
+  if (isOwn) {
+    const canopyMat = new THREE.MeshLambertMaterial({
+      color: 0x2a6a1e, transparent: true, opacity: 0.6
+    });
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(2 * scale, 8, 6), canopyMat);
+    canopy.position.y = height * 0.8;
+    canopy.scale.set(1, 0.7, 1);
+    group.add(canopy);
+  }
+
+  return group;
+}
+
+function addFlowerToTree(pubkey, bloom, animate = true) {
+  const tree = trees[pubkey];
+  if (!tree) return;
+
+  const branches = tree.userData.branches;
+  if (branches.length === 0) return;
+
+  const bi = Math.floor(Math.random() * branches.length);
+  const br = branches[bi];
+  const height = tree.userData.height;
+  const scale = tree.userData.scale;
+  const isOwn = tree.userData.isOwn;
+
+  // Flower color based on content type
+  let hue = 0.12; // gold/amber for text
+  if (bloom.content.reply_to) hue = 0.75; // blue-violet for reply
+  if (bloom.content.media && bloom.content.media.length > 0) hue = 0.35; // green for media
+
+  const textLen = bloom.content.text ? bloom.content.text.length : 0;
+  const fScale = 0.3 + Math.min(textLen / 300, 0.7);
+
+  const flowerGroup = new THREE.Group();
+
+  // Petals (5)
+  for (let p = 0; p < 5; p++) {
+    const pAngle = (p / 5) * TAU;
+    const pMat = new THREE.MeshLambertMaterial({
+      color: new THREE.Color().setHSL(hue, 0.8, isOwn ? 0.65 : 0.5),
+      emissive: new THREE.Color().setHSL(hue, 0.6, isOwn ? 0.15 : 0.05)
+    });
+    const petal = new THREE.Mesh(petalGeo, pMat);
+    petal.scale.set(fScale, fScale * 0.3, fScale);
+    petal.position.set(
+      Math.cos(pAngle) * 0.15 * fScale,
+      0,
+      Math.sin(pAngle) * 0.15 * fScale
+    );
+    petal.rotation.y = pAngle;
+    flowerGroup.add(petal);
+  }
+
+  // Center
+  const cMat = new THREE.MeshLambertMaterial({
+    color: 0xffdd44,
+    emissive: isOwn ? 0x332200 : 0x111100
+  });
+  const center = new THREE.Mesh(centerGeo, cMat);
+  center.scale.setScalar(fScale);
+  center.userData = { bloom, pubkey };
+  flowerGroup.add(center);
+
+  // Position on branch
+  const spreadAngle = br.angle + (Math.random() - 0.5) * 1.2;
+  const spreadDist = br.len * (0.3 + Math.random() * 0.5);
+  flowerGroup.position.set(
+    Math.cos(spreadAngle) * spreadDist * 0.6 + tree.position.x,
+    br.y + (Math.random() - 0.5) * 0.5,
+    Math.sin(spreadAngle) * spreadDist * 0.6 + tree.position.z
+  );
+
+  if (animate) {
+    flowerGroup.scale.setScalar(0.01);
+    flowerGroup.userData.fadeIn = true;
+    flowerGroup.userData.fadeProgress = 0;
+  }
+
+  gardenGroup.add(flowerGroup);
+  flowerMeshes.push({ mesh: center, bloom, group: flowerGroup, pubkey });
+}
+
+
+// ===== ORBIT CONTROLS =====
+let isDragging = false, dragPrevX = 0, dragPrevY = 0;
+
+function onMouseDown(e) {
+  isDragging = true;
+  dragPrevX = e.clientX;
+  dragPrevY = e.clientY;
+  orbitState.autoRotate = false;
+  orbitState.lastInteraction = Date.now();
+}
+
+function onMouseUp() { isDragging = false; }
+
+function onMouseMove(e) {
+  // Update mouse for raycasting
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+  if (!isDragging) return;
+  const dx = e.clientX - dragPrevX;
+  const dy = e.clientY - dragPrevY;
+  orbitState.theta -= dx * 0.005;
+  orbitState.phi = Math.max(0.15, Math.min(Math.PI * 0.85, orbitState.phi - dy * 0.005));
+  dragPrevX = e.clientX;
+  dragPrevY = e.clientY;
+  orbitState.lastInteraction = Date.now();
+}
+
+function onWheel(e) {
+  e.preventDefault();
+  orbitState.radius = Math.max(5, Math.min(100, orbitState.radius + e.deltaY * 0.05));
+  orbitState.lastInteraction = Date.now();
+  orbitState.autoRotate = false;
+}
+
+function updateOrbitCamera() {
+  if (Date.now() - orbitState.lastInteraction > 6000) orbitState.autoRotate = true;
+  if (orbitState.autoRotate) orbitState.theta += 0.0008;
+  const t = orbitState.target;
+  camera.position.set(
+    t.x + orbitState.radius * Math.sin(orbitState.phi) * Math.cos(orbitState.theta),
+    t.y + orbitState.radius * Math.cos(orbitState.phi),
+    t.z + orbitState.radius * Math.sin(orbitState.phi) * Math.sin(orbitState.theta)
+  );
+  camera.lookAt(t);
+}
+
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+// ===== RAYCASTING & INTERACTION =====
+let hoveredFlower = null;
+
+function updateRaycast() {
+  raycaster.setFromCamera(mouse, camera);
+  const targets = flowerMeshes.map(f => f.mesh);
+  const intersects = raycaster.intersectObjects(targets);
+
+  const tooltip = document.getElementById('tooltip');
+  if (intersects.length > 0) {
+    const hit = intersects[0].object;
+    const fm = flowerMeshes.find(f => f.mesh === hit);
+    if (fm && fm.bloom) {
+      hoveredFlower = fm;
+      const ttAuthor = document.getElementById('tt-author');
+      const ttText = document.getElementById('tt-text');
+      ttAuthor.textContent = shortPub(fm.pubkey);
+      ttText.textContent = fm.bloom.content.text.slice(0, 120) + (fm.bloom.content.text.length > 120 ? '...' : '');
+      tooltip.style.display = 'block';
+      const rect = renderer.domElement.getBoundingClientRect();
+      const screenX = (mouse.x + 1) / 2 * rect.width;
+      const screenY = (-mouse.y + 1) / 2 * rect.height;
+      tooltip.style.left = (screenX + 16) + 'px';
+      tooltip.style.top = (screenY - 10) + 'px';
+      document.body.style.cursor = 'pointer';
+    }
+  } else {
+    hoveredFlower = null;
+    tooltip.style.display = 'none';
+    document.body.style.cursor = 'default';
+  }
+}
+
+function onCanvasClick(e) {
+  if (isDragging) return;
+  if (hoveredFlower) {
+    showBloomDetail(hoveredFlower.bloom, hoveredFlower.pubkey);
+  }
+}
+
+function showBloomDetail(bloom, pubkey) {
+  document.getElementById('bd-author').textContent = shortPub(pubkey || bloom.author);
+  document.getElementById('bd-time').textContent = timeAgo(bloom.timestamp);
+  document.getElementById('bd-text').textContent = bloom.content.text;
+  document.getElementById('bd-hash').textContent = 'hash: ' + bloom.bloom_hash;
+  document.getElementById('bd-sig').textContent = 'sig: ' + bloom.signature.slice(0, 32) + '...';
+  document.getElementById('bloom-detail').classList.add('visible');
+}
+
+function closeBloomDetail() {
+  document.getElementById('bloom-detail').classList.remove('visible');
+}
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  p=11  FEED + INPUT — Composer & Chronological Feed     ║
+// ╚══════════════════════════════════════════════════════════╝
+
+function initFeed() {
+  renderFeed();
+  renderFollows();
+  updateMeshStats();
+  return true;
+}
+
+function renderFeed() {
+  const container = document.getElementById('feed-container');
+  const feedBlooms = blooms.filter(b => b.author === identity.pubHex || follows.has(b.author));
+  feedBlooms.sort((a, b) => b.timestamp - a.timestamp);
+
+  container.innerHTML = feedBlooms.slice(0, 50).map(b => `
+    <div class="bloom-card" onclick="showBloomDetail(blooms.find(x=>x.bloom_hash==='${b.bloom_hash}'), '${b.author}')">
+      <div class="bc-head">
+        <span class="bc-author">${shortPub(b.author)}</span>
+        <span class="bc-time">${timeAgo(b.timestamp)}</span>
+      </div>
+      <div class="bc-text">${escapeHtml(b.content.text)}</div>
+      <div class="bc-hash">${b.bloom_hash.slice(0, 16)}...</div>
+    </div>
+  `).join('');
+}
+
+function renderFollows() {
+  const container = document.getElementById('follows-list');
+  container.innerHTML = '';
+  follows.forEach(pub => {
+    const el = document.createElement('div');
+    el.className = 'follow-item';
+    el.innerHTML = `<span class="fpub" title="${pub}">${shortPub(pub)}</span><span class="unfollow" onclick="doUnfollow('${pub}')">×</span>`;
+    container.appendChild(el);
+  });
+}
+
+async function doFollow() {
+  const input = document.getElementById('follow-input');
+  const pub = input.value.trim();
+  if (!pub || pub.length < 16) return;
+  if (follows.has(pub) || pub === identity.pubHex) return;
+
+  follows.add(pub);
+  await dbPut('follows', { pubkey: pub, since: Date.now() });
+  input.value = '';
+  renderFollows();
+  buildPeerTree(pub);
+  updateMeshStats();
+}
+
+async function doUnfollow(pub) {
+  follows.delete(pub);
+  await dbDelete('follows', pub);
+  renderFollows();
+  // Remove tree from garden
+  if (trees[pub]) {
+    gardenGroup.remove(trees[pub]);
+    flowerMeshes = flowerMeshes.filter(f => f.pubkey !== pub);
+    treeTrunks = treeTrunks.filter(t => t.pubkey !== pub);
+    delete trees[pub];
+  }
+  renderFeed();
+  updateMeshStats();
+}
+
+function updateMeshStats() {
+  document.getElementById('ms-peers').textContent = follows.size;
+  document.getElementById('ms-blooms').textContent = blooms.length;
+  document.getElementById('ms-trees').textContent = Object.keys(trees).length;
+  document.getElementById('ms-flowers').textContent = flowerMeshes.length;
+}
+
+function timeAgo(ts) {
+  const diff = Date.now() - ts;
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+  return Math.floor(diff / 86400000) + 'd ago';
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  p=13  SHIELD SYSTEM — 127D Orb + 7 Rings              ║
+// ╚══════════════════════════════════════════════════════════╝
+
+let shieldMeshes = { core: null, rings: [], particles: null, toroidals: [], ringShells: [] };
+const ORB_Y = 18; // floating above garden
+
+function initShield() {
+  orbGroup = new THREE.Group();
+  orbGroup.position.set(0, ORB_Y, 0);
+  scene.add(orbGroup);
+
+  // Core sphere
+  const coreMat = new THREE.MeshPhongMaterial({
+    color: 0x2244aa,
+    emissive: 0x1133aa,
+    emissiveIntensity: 0.8,
+    transparent: true,
+    opacity: 0.7
+  });
+  shieldMeshes.core = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), coreMat);
+  orbGroup.add(shieldMeshes.core);
+
+  // Point light at core
+  const coreLight = new THREE.PointLight(0x2244ff, 2, 15);
+  orbGroup.add(coreLight);
+
+  // Shield rings
+  SHIELD_RINGS.forEach((ring, i) => {
+    const ringGroup = new THREE.Group();
+
+    // Torus ring
+    const torusMat = new THREE.MeshPhongMaterial({
+      color: ring.hex,
+      emissive: ring.hex,
+      emissiveIntensity: 0.3,
+      transparent: true,
+      opacity: 0.4
+    });
+    const torus = new THREE.Mesh(new THREE.TorusGeometry(ring.radius, 0.02, 8, 32), torusMat);
+    // Unique axis rotation
+    torus.rotation.x = i * 0.4;
+    torus.rotation.z = i * 0.3;
+    ringGroup.add(torus);
+
+    // Icosahedron wireframe shell
+    const icoMat = new THREE.MeshBasicMaterial({
+      color: ring.hex,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.15
+    });
+    const ico = new THREE.Mesh(new THREE.IcosahedronGeometry(ring.radius, 1), icoMat);
+    ringGroup.add(ico);
+
+    // Transparent sphere surface
+    const shellMat = new THREE.MeshPhongMaterial({
+      color: ring.hex,
+      transparent: true,
+      opacity: 0.03,
+      side: THREE.DoubleSide
+    });
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(ring.radius, 12, 8), shellMat);
+    ringGroup.add(shell);
+
+    orbGroup.add(ringGroup);
+    shieldMeshes.rings.push({ group: ringGroup, torus, ico, shell, mat: torusMat, icoMat, shellMat });
+  });
+
+  // Shield particles (10000 across 127 dimensions)
+  initShieldParticles();
+
+  // Toroidal field lines (8)
+  initToroidalFields();
+
+  // Build HUD
+  buildShieldHUD();
+  setShieldMode('STANDBY');
+
+  return true;
+}
+
+function initShieldParticles() {
+  const count = 10000;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+  const dims = new Float32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    const dim = i % 127;
+    const ring = dim % 7;
+    const theta = dim * PHI * TAU + (i / count) * TAU;
+    const phi = Math.acos(1 - 2 * ((i * PHI) % 1));
+    const r = SHIELD_RINGS[ring].radius + (Math.random() - 0.5) * 0.25;
+
+    positions[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+    positions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+    positions[i*3+2] = r * Math.cos(phi);
+
+    const col = new THREE.Color(SHIELD_RINGS[ring].hex);
+    colors[i*3]   = col.r;
+    colors[i*3+1] = col.g;
+    colors[i*3+2] = col.b;
+
+    sizes[i] = 1.0 + Math.random() * 2.0;
+    dims[i] = dim;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('customColor', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+  geo.setAttribute('aDim', new THREE.BufferAttribute(dims, 1));
+
+  const vertexShader = `
+    attribute float size;
+    attribute vec3 customColor;
+    attribute float aDim;
+    uniform float uTime;
+    uniform float uIntegrity;
+    varying vec3 vColor;
+    varying float vAlpha;
+    void main() {
+      vColor = customColor;
+      float dimF = aDim;
+      float orbitSpeed = 0.05 + dimF * 0.002;
+      float angle = uTime * orbitSpeed;
+      vec3 pos = position;
+      float cosA = cos(angle);
+      float sinA = sin(angle);
+      // Rotate around Y axis at dim-dependent speed
+      vec3 rotated = vec3(
+        pos.x * cosA - pos.z * sinA,
+        pos.y,
+        pos.x * sinA + pos.z * cosA
+      );
+      vAlpha = uIntegrity * (0.3 + 0.7 * sin(uTime * 2.0 + dimF * 0.5) * 0.5 + 0.5);
+      vec4 mvPosition = modelViewMatrix * vec4(rotated, 1.0);
+      gl_PointSize = size * uIntegrity * (200.0 / -mvPosition.z);
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `;
+
+  const fragmentShader = `
+    varying vec3 vColor;
+    varying float vAlpha;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      if (d > 0.5) discard;
+      float glow = 1.0 - smoothstep(0.0, 0.5, d);
+      gl_FragColor = vec4(vColor * glow, vAlpha * glow);
+    }
+  `;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uIntegrity: { value: 0.3 }
+    },
+    vertexShader,
+    fragmentShader,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+
+  shieldMeshes.particles = new THREE.Points(geo, mat);
+  orbGroup.add(shieldMeshes.particles);
+}
+
+function initToroidalFields() {
+  for (let t = 0; t < 8; t++) {
+    const points = [];
+    const majorR = 2.0 + t * 0.15;
+    const minorR = 0.5 + t * 0.1;
+    const wraps = 2 + t;
+    for (let i = 0; i <= 120; i++) {
+      const u = (i / 120) * TAU;
+      const r = majorR + minorR * Math.cos(u * wraps);
+      points.push(new THREE.Vector3(
+        r * Math.cos(u),
+        minorR * Math.sin(u * wraps),
+        r * Math.sin(u)
+      ));
+    }
+    const curve = new THREE.CatmullRomCurve3(points, true);
+    const tubeMat = new THREE.MeshBasicMaterial({
+      color: SHIELD_RINGS[t % 7].hex,
+      transparent: true,
+      opacity: 0.08
+    });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 100, 0.015, 4, true), tubeMat);
+    orbGroup.add(tube);
+    shieldMeshes.toroidals.push({ mesh: tube, mat: tubeMat });
+  }
+}
+
+function buildShieldHUD() {
+  const barsEl = document.getElementById('shield-bars');
+  barsEl.innerHTML = SHIELD_RINGS.map((r, i) => `
+    <div class="shield-bar">
+      <span class="sname">${r.name}</span>
+      <div class="strack"><div class="sfill" id="sfill-${i}" style="width:30%;background:${r.color}"></div></div>
+      <span class="spct" id="spct-${i}">30%</span>
+      <span class="sdot" id="sdot-${i}" style="background:${r.color}"></span>
+    </div>
+  `).join('');
+
+  const busEl = document.getElementById('bus-bars');
+  busEl.innerHTML = BUS_POWER.map((b, i) => `
+    <div class="bus-bar">
+      <span class="bname">${b.name}</span>
+      <div class="btrack"><div class="bfill" id="bfill-${i}" style="width:50%"></div></div>
+    </div>
+  `).join('');
+}
+
+function setShieldMode(mode) {
+  currentMode = mode;
+  const targets = SHIELD_MODES[mode];
+  SHIELD_RINGS.forEach((r, i) => { r.target = targets[i]; });
+
+  // Update bus power
+  BUS_POWER.forEach(bus => {
+    bus.power = (SHIELD_RINGS[bus.feeds[0]].target + SHIELD_RINGS[bus.feeds[1]].target) / 2;
+  });
+
+  // Update active button
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+}
+
+function updateShields(dt) {
+  let totalIntegrity = 0;
+
+  SHIELD_RINGS.forEach((ring, i) => {
+    // Approach target
+    ring.integrity += (ring.target - ring.integrity) * 0.03;
+    // Regen
+    ring.integrity = Math.min(ring.target, ring.integrity + ring.regen);
+    ring.integrity = Math.max(0, Math.min(1, ring.integrity));
+    totalIntegrity += ring.integrity;
+
+    // Flicker when low
+    let displayIntegrity = ring.integrity;
+    if (ring.integrity < 0.5) {
+      displayIntegrity += (Math.random() - 0.5) * 0.1;
+      displayIntegrity = Math.max(0, displayIntegrity);
+    }
+
+    // Update 3D
+    const rm = shieldMeshes.rings[i];
+    if (rm) {
+      rm.mat.opacity = 0.1 + displayIntegrity * 0.6;
+      rm.mat.emissiveIntensity = displayIntegrity * 0.5;
+      rm.icoMat.opacity = 0.05 + displayIntegrity * 0.2;
+      rm.shellMat.opacity = displayIntegrity * 0.06;
+      rm.torus.rotation.x += (0.001 + displayIntegrity * 0.005) * (i % 2 === 0 ? 1 : -1);
+      rm.torus.rotation.z += (0.0005 + displayIntegrity * 0.003) * (i % 3 === 0 ? 1 : -1);
+      rm.ico.rotation.y += 0.001 * (i + 1) * displayIntegrity;
+    }
+
+    // Update HUD
+    const pct = Math.round(ring.integrity * 100);
+    const fillEl = document.getElementById('sfill-' + i);
+    const pctEl = document.getElementById('spct-' + i);
+    if (fillEl) fillEl.style.width = pct + '%';
+    if (pctEl) pctEl.textContent = pct + '%';
+  });
+
+  // Update bus bars
+  BUS_POWER.forEach((bus, i) => {
+    bus.power += ((SHIELD_RINGS[bus.feeds[0]].integrity + SHIELD_RINGS[bus.feeds[1]].integrity) / 2 - bus.power) * 0.05;
+    const fillEl = document.getElementById('bfill-' + i);
+    if (fillEl) fillEl.style.width = Math.round(bus.power * 100) + '%';
+  });
+
+  // Compute coherence (phi ratio between adjacent shields)
+  let coherence = 0;
+  for (let i = 0; i < 6; i++) {
+    const ratio = SHIELD_RINGS[i].integrity / Math.max(0.001, SHIELD_RINGS[i+1].integrity);
+    coherence += 1 - Math.abs(ratio - 1/PHI);
+  }
+  coherence = Math.max(0, coherence / 6);
+
+  // Update metrics
+  const avgInt = totalIntegrity / 7;
+  document.getElementById('m-integrity').textContent = Math.round(avgInt * 100) + '%';
+  document.getElementById('m-coherence').textContent = coherence.toFixed(2);
+  document.getElementById('m-power').textContent = BUS_POWER.reduce((s, b) => s + b.power, 0).toFixed(1);
+  document.getElementById('m-psi').textContent = (avgInt * PHI).toFixed(3);
+
+  // Update particle shader uniforms
+  if (shieldMeshes.particles) {
+    shieldMeshes.particles.material.uniforms.uIntegrity.value = avgInt;
+  }
+
+  // Update toroidal opacity
+  shieldMeshes.toroidals.forEach((t, i) => {
+    t.mat.opacity = 0.02 + coherence * 0.12;
+  });
+
+  return avgInt;
+}
+
+function triggerBreach() {
+  SHIELD_RINGS[2].integrity = Math.max(0, SHIELD_RINGS[2].integrity - 0.3);
+  SHIELD_RINGS[3].integrity = Math.max(0, SHIELD_RINGS[3].integrity - 0.15);
+  const alertEl = document.getElementById('breach-alert');
+  alertEl.textContent = '⚠ BREACH DETECTED — R2 GATE COMPROMISED ⚠';
+  alertEl.style.opacity = '1';
+  setTimeout(() => { alertEl.style.opacity = '0'; }, 8000);
+  document.getElementById('m-threat').textContent = 'BREACH';
+  setTimeout(() => { document.getElementById('m-threat').textContent = 'none'; }, 10000);
+}
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  p=17  LAUNCHER + BOOT SEQUENCE                         ║
+// ╚══════════════════════════════════════════════════════════╝
+
+const BOOT_PHASES = [
+  { prime: 2,  fn: async () => { await initIdentity(); return true; } },
+  { prime: 3,  fn: async () => { await initStorage(); return true; } },
+  { prime: 5,  fn: async () => { await initBloomEngine(); return true; } },
+  { prime: 7,  fn: async () => { initGarden(); return true; } },
+  { prime: 11, fn: async () => { initFeed(); return true; } },
+  { prime: 13, fn: async () => { initShield(); return true; } },
+  { prime: 17, fn: async () => { return true; } }
+];
+
+// We need storage before identity (identity stores to DB),
+// so reorder: storage first, then identity
+const BOOT_ORDER = [
+  { prime: 3,  fn: async () => { await initStorage(); return true; } },
+  { prime: 2,  fn: async () => { await initIdentity(); return true; } },
+  { prime: 5,  fn: async () => { await initBloomEngine(); return true; } },
+  { prime: 7,  fn: async () => { initGarden(); return true; } },
+  { prime: 11, fn: async () => { initFeed(); return true; } },
+  { prime: 13, fn: async () => { initShield(); return true; } },
+  { prime: 17, fn: async () => { return true; } }
+];
+
+async function runBoot() {
+  for (const phase of BOOT_ORDER) {
+    const el = document.querySelector(`.boot-phase[data-phase="${phase.prime}"]`);
+    el.classList.add('active');
+    el.querySelector('.status').textContent = '⟳';
+
+    try {
+      await new Promise(r => setTimeout(r, 200 + Math.random() * 300));
+      await phase.fn();
+      el.classList.remove('active');
+      el.classList.add('done');
+      el.querySelector('.status').textContent = '✓';
+    } catch(err) {
+      console.error(`Phase p=${phase.prime} failed:`, err);
+      el.classList.remove('active');
+      el.classList.add('fail');
+      el.querySelector('.status').textContent = '✗';
+    }
+  }
+
+  // Update pubkey display
+  document.getElementById('pubkey-display').textContent = shortPub(identity.pubHex);
+  document.getElementById('pubkey-display').title = identity.pubHex;
+  document.getElementById('pubkey-display').onclick = () => {
+    navigator.clipboard.writeText(identity.pubHex).catch(() => {});
+  };
+
+  // Show enter button
+  document.getElementById('boot-enter').classList.add('visible');
+}
+
+function enterGarden() {
+  document.getElementById('boot-screen').classList.add('hidden');
+  setTimeout(() => {
+    document.getElementById('boot-screen').style.display = 'none';
+  }, 800);
+
+  // Show panels
+  document.getElementById('top-bar').style.display = '';
+  document.getElementById('left-panel').style.display = '';
+  document.getElementById('right-panel').style.display = '';
+  document.getElementById('bottom-panel').style.display = '';
+
+  // Start render loop
+  animate();
+}
+
+document.getElementById('boot-enter').addEventListener('click', enterGarden);
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  ANIMATION LOOP                                         ║
+// ╚══════════════════════════════════════════════════════════╝
+
+function animate() {
+  requestAnimationFrame(animate);
+  animFrame++;
+  const time = (Date.now() - startTime) * 0.001;
+
+  // Update orbit camera
+  updateOrbitCamera();
+
+  // Update shield particles time
+  if (shieldMeshes.particles) {
+    shieldMeshes.particles.material.uniforms.uTime.value = time;
+  }
+
+  // Update shields
+  updateShields(1/60);
+
+  // Gentle tree sway
+  Object.values(trees).forEach(tree => {
+    if (tree.userData.branches) {
+      tree.userData.branches.forEach((br, i) => {
+        br.mesh.rotation.x = Math.sin(time * 0.5 + i * 0.7) * 0.03;
+        br.mesh.rotation.z += Math.sin(time * 0.3 + i * 1.1) * 0.001;
+      });
+    }
+  });
+
+  // Flower fade-in animations
+  gardenGroup.children.forEach(child => {
+    if (child.userData.fadeIn) {
+      child.userData.fadeProgress += 0.02;
+      const s = Math.min(1, child.userData.fadeProgress);
+      child.scale.setScalar(s);
+      if (s >= 1) child.userData.fadeIn = false;
+    }
+  });
+
+  // Firefly animation
+  scene.children.forEach(child => {
+    if (child.userData && child.userData.type === 'fireflies') {
+      const pos = child.geometry.attributes.position.array;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += Math.sin(time + i) * 0.005;
+        pos[i+1] += Math.cos(time * 0.7 + i * 0.5) * 0.003;
+        pos[i+2] += Math.sin(time * 0.5 + i * 0.3) * 0.005;
+      }
+      child.geometry.attributes.position.needsUpdate = true;
+      child.material.opacity = 0.2 + Math.sin(time) * 0.15;
+    }
+  });
+
+  // Orb gentle bob
+  if (orbGroup) {
+    orbGroup.position.y = ORB_Y + Math.sin(time * 0.5) * 0.3;
+    orbGroup.rotation.y = time * 0.05;
+  }
+
+  // Raycasting (every 3rd frame for perf)
+  if (animFrame % 3 === 0) updateRaycast();
+
+  // Clock
+  if (animFrame % 30 === 0) {
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const h = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+    const m = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+    const s = String(elapsed % 60).padStart(2, '0');
+    document.getElementById('sys-clock').textContent = `${h}:${m}:${s}`;
+  }
+
+  renderer.render(scene, camera);
+}
+
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║  LAUNCH                                                  ║
+// ╚══════════════════════════════════════════════════════════╝
+
+runBoot().catch(err => console.error('Boot failed:', err));
+</script>
+</body>
+</html>
